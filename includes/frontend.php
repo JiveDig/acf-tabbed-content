@@ -113,10 +113,11 @@ function acftc_display_after_content_filter( $content ) {
  *
  * @param  array  $tabs     The ACF repeater field for the tabs. Keys of 'title', 'content', and possibley 'tabs'.
  * @param  bool   $nested   Whether this should be a horizontal or nested tab group.
+ * @param  array  $used_ids Panel IDs already used in this tab tree.
  *
  * @return string|HTML      The tab group HTML.
  */
-function acftc_get_tabs( $tabs = '', $nested = false ) {
+function acftc_get_tabs( $tabs = '', $nested = false, &$used_ids = array() ) {
 
 	// Bail if no tabs.
 	if ( ! $tabs || ! is_array( $tabs ) ) {
@@ -159,21 +160,30 @@ function acftc_get_tabs( $tabs = '', $nested = false ) {
 		$html .= '<ul class="js-tablist">';
 
 			// Tabs.
-			foreach ( $tabs as $tab ) {
+			foreach ( $tabs as $key => $tab ) {
 
 				// Skip if no title.
 				if ( ! isset( $tab['title'] ) || empty( $tab['title'] ) ) {
 					continue;
 				}
 
+				// Keep existing shared links unless a previous tab claimed this ID.
+				$base = sanitize_title_with_dashes( $prefix . $tab['title'] );
+				$id   = $base;
+				for ( $i = 2; isset( $used_ids[ $id ] ); $i++ ) {
+					$id = $base . '-' . $i;
+				}
+				$used_ids[ $id ] = true;
+				$ids[ $key ]     = $id;
+
 				// Output the title.
-				$html .= sprintf( '<li class="js-tablist__item"><a href="#%s" id="label_%s" class="js-tablist__link">%s</a></li>', sanitize_title_with_dashes( $prefix . $tab['title'] ), sanitize_title_with_dashes( $prefix . $tab['title'] ), sanitize_text_field( $tab['title'] ) );
+				$html .= sprintf( '<li class="js-tablist__item"><a href="#%s" id="label_%s" class="js-tablist__link">%s</a></li>', $ids[ $key ], $ids[ $key ], sanitize_text_field( $tab['title'] ) );
 			}
 
 		$html .= '</ul>';
 
 		// Content.
-		foreach ( $tabs as $tab ) {
+		foreach ( $tabs as $key => $tab ) {
 
 			// Skip if no title.
 			if ( ! isset( $tab['title'] ) || empty( $tab['title'] ) ) {
@@ -183,7 +193,7 @@ function acftc_get_tabs( $tabs = '', $nested = false ) {
 			$content = isset( $tab['content'] ) ? $tab['content'] : '';
 
 			if ( isset( $tab['tabs'] ) ) {
-				$nested_tabs = acftc_get_tabs( $tab, true );
+				$nested_tabs = acftc_get_tabs( $tab, true, $used_ids );
 				if ( ! empty( $nested_tabs ) ) {
 					$content .= $nested_tabs;
 				}
@@ -196,7 +206,7 @@ function acftc_get_tabs( $tabs = '', $nested = false ) {
 			$content = $wp_embed->run_shortcode( $content );
 
 			// Output the content.
-			$html .= sprintf( '<div id="%s" class="js-tabcontent">%s</div>', sanitize_title_with_dashes( $prefix . $tab['title'] ), $content );
+			$html .= sprintf( '<div id="%s" class="js-tabcontent">%s</div>', $ids[ $key ], $content );
 		}
 
 	$html .= '</div>';
